@@ -15,12 +15,23 @@ android {
         versionName = "1.0.0"
     }
 
+    signingConfigs {
+        create("release") {
+            val storeFilePath = System.getenv("AGNIWAR_KEYSTORE_PATH")
+            storeFile = storeFilePath?.let { file(it) }
+            storePassword = System.getenv("AGNIWAR_STORE_PASSWORD")
+            keyAlias = System.getenv("AGNIWAR_KEY_ALIAS")
+            keyPassword = System.getenv("AGNIWAR_KEY_PASSWORD")
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
         }
         release {
+            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
