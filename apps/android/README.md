@@ -1,6 +1,6 @@
 # Agniwar for Android
 
-This first Android build is a lightweight native launcher for the existing Agniwar web transfer client. It opens the transfer screen in an Android Custom Tab (Chrome when available), retaining the browser's native file picker, downloads, WebRTC DataChannels and browser storage implementation.
+This first Android build is a lightweight native launcher for the existing Agniwar web transfer client. It opens the Agniwar homepage (which contains the transfer screen) in an Android Custom Tab (Chrome when available), retaining the browser's native file picker, downloads, WebRTC DataChannels and browser storage implementation.
 
 ## Build
 

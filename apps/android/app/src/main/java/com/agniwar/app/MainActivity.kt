@@ -17,7 +17,7 @@ import androidx.browser.customtabs.CustomTabsIntent
  * embedding a restricted WebView.
  */
 class MainActivity : Activity() {
-    private val transferUrl = "https://www.agniwar.com/transfer?source=android"
+    private val transferUrl = "https://www.agniwar.com/?source=android"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
