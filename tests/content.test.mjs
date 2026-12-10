@@ -25,7 +25,7 @@ test('homepage provides a helpful fallback and honest limits', async () => {
   const app = await readFile('apps/web/src/app/main.ts', 'utf8');
   assert.match(html, /transfer interface requires JavaScript/);
   assert.match(html, /href="\/guides\/"/);
-  assert.match(app, /Browser and network behavior varies/);
+  assert.match(app, /WebRTC tries a direct local-network route/);
   assert.match(app, /Interrupted transfers cannot resume/);
 });
 
