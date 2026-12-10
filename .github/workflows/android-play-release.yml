@@ -1,0 +1,66 @@
+name: Android Play release AAB
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-release-aab:
+    name: Build signed Google Play bundle
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK packages
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Prepare upload key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.AGNIWAR_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || (echo "Missing AGNIWAR_KEYSTORE_BASE64 secret" && exit 1)
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/agniwar-upload-key.jks"
+
+      - name: Build signed AAB
+        working-directory: apps/android
+        env:
+          AGNIWAR_KEYSTORE_PATH: ${{ runner.temp }}/agniwar-upload-key.jks
+          AGNIWAR_STORE_PASSWORD: ${{ secrets.AGNIWAR_STORE_PASSWORD }}
+          AGNIWAR_KEY_ALIAS: ${{ secrets.AGNIWAR_KEY_ALIAS }}
+          AGNIWAR_KEY_PASSWORD: ${{ secrets.AGNIWAR_KEY_PASSWORD }}
+        run: |
+          test -n "$AGNIWAR_STORE_PASSWORD"
+          test -n "$AGNIWAR_KEY_ALIAS"
+          test -n "$AGNIWAR_KEY_PASSWORD"
+          gradle --no-daemon bundleRelease
+
+      - name: Upload Google Play AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: agniwar-google-play-aab
+          path: apps/android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 30
