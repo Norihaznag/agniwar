@@ -3,7 +3,7 @@ import { networkInterfaces, type NetworkInterfaceInfo } from 'node:os';
 import type { WebSocket } from 'ws';
 import type { Device } from '../../packages/shared/src/types.js';
 const secret = randomBytes(32);
-export type Peer = { ws: WebSocket; device: Device; scopes: Set<string>; endsAt: number; alive: boolean; count: number; reset: number };
+export type Peer = { ws: WebSocket; device: Device; scopes: Set<string>; pairedWith: Set<string>; endsAt: number; alive: boolean; count: number; reset: number };
 export const peers = new Map<string, Peer>();
 export function networkScope(value:string): string { return createHmac('sha256', secret).update(value).digest('hex'); }
 const normalize=(ip:string)=>ip.startsWith('::ffff:')?ip.slice(7):ip;
@@ -26,4 +26,5 @@ export function discoveryScopes(address:string,lan:boolean,interfaces:Ifaces=net
  return scopes;
 }
 export function related(a: Peer, b: Peer): boolean { return a !== b && [...a.scopes].some(s => b.scopes.has(s)); }
+export function canSignal(a: Peer, b: Peer): boolean { return related(a,b) || a.pairedWith.has(b.device.id); }
 export function broadcast(): void {for (const a of peers.values()) {const visible=[...peers.values()].filter(b=>related(a,b)).map(b=>b.device);if(a.ws.readyState===1)a.ws.send(JSON.stringify({type:'peers',peers:visible}));}}

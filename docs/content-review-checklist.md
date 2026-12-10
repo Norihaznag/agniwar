@@ -5,7 +5,7 @@ The guides are maintained in `apps/web/scripts/guides.mjs`; other static page co
 ## Before deployment
 
 - Test Android → Windows, Android → Android, iPhone → PC and PC → iPhone on actual devices. Record the operating systems, browser versions, date, network, file sizes and observed outcomes. Update compatibility statements only after verification; do not present the existing local Chromium tests as physical-device results.
-- Test discovery, acceptance and refusal, saving, interruptions, blocked downloads, low storage and any configured TURN relay. Resolve failures or clearly disclose limitations.
+- Test automatic discovery and one-time-code pairing between different discovery scopes; verify codes expire, are single-use and cannot signal to unrelated peers. Test local-network, direct non-local peer-to-peer and TURN-relayed routes where available. Test acceptance and refusal, saving, interruptions, blocked downloads and low storage. Confirm route labels match the selected ICE candidate pair.
 - Verify `PUBLIC_SITE_URL`, `VITE_SIGNAL_URL`, the actual public HTTPS/WSS deployment and every generated URL. Confirm the support email receives mail. Review privacy and terms against real hosting, logs, retention, operator and providers; do not publish invented details.
 - Check the live pages with JavaScript enabled and disabled, on mobile and desktop, and use Search Console URL Inspection to verify rendering, canonical URLs and indexing. Submit the live sitemap if appropriate.
 - Review each guide for accuracy, useful examples and duplication. Incorporate real user feedback and keep content current. Do not add fake screenshots, fabricated reviews, traffic or test results.

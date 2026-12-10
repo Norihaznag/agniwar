@@ -22,3 +22,30 @@ test('LAN discovery connects loopback and local subnet, while isolating outsider
  b.close();await ma(x=>x.type==='peers'&&x.peers.length===0);
  }finally{a?.close();b?.close();c?.close();bad?.terminate();server.kill();}
 });
+
+test('one-time connection code pairs devices outside automatic discovery scope',async()=>{
+ const server=spawn(process.execPath,['server/dist/server/src/server.js'],{env:{...process.env,PORT:String(port),ALLOWED_ORIGINS:origin,TRUST_PROXY:'true'},stdio:'ignore'});
+ let host,guest,outsider;
+ try{
+  await wait(500);
+  host=connect('203.0.113.11');guest=connect('203.0.113.12');outsider=connect('203.0.113.13');
+  const mh=inbox(host),mg=inbox(guest),mo=inbox(outsider);
+  const [hh,hg,ho]=await Promise.all([mh(x=>x.type==='hello'),mg(x=>x.type==='hello'),mo(x=>x.type==='hello')]);
+  await Promise.all([mh(x=>x.type==='peers'),mg(x=>x.type==='peers'),mo(x=>x.type==='peers')]);
+  host.send(JSON.stringify({type:'pair-create'}));
+  const created=await mh(x=>x.type==='pair-code');
+  assert.match(created.code,/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$/);
+  assert.ok(created.expiresAt>Date.now());
+  guest.send(JSON.stringify({type:'pair-join',code:created.code}));
+  const [hostPeer,guestPeer]=await Promise.all([mh(x=>x.type==='pair-peer'),mg(x=>x.type==='pair-peer')]);
+  assert.equal(hostPeer.device.id,hg.device.id);
+  assert.equal(guestPeer.device.id,hh.device.id);
+  host.send(JSON.stringify({type:'signal',to:hg.device.id,data:{test:'one-time-pair-ok'}}));
+  assert.equal((await mg(x=>x.type==='signal')).data.test,'one-time-pair-ok');
+  outsider.send(JSON.stringify({type:'pair-join',code:created.code}));
+  assert.match((await mo(x=>x.type==='pair-error')).message,/invalid, expired or already used/i);
+  host.close();
+  assert.equal((await mg(x=>x.type==='pair-ended')).deviceId,hh.device.id);
+  assert.deepEqual(ho.device.id===hostPeer.device.id,false);
+ }finally{host?.close();guest?.close();outsider?.close();server.kill();}
+});

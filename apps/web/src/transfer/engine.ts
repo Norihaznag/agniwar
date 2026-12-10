@@ -5,22 +5,24 @@ import {HashWorker} from './hash';
 import {openStore,saveRecord,makeId,writeSegment,discardSegments,recordFile,type ReceivedFile} from './storage';
 type FileInfo={name:string;size:number;type:string};
 export type Download={name:string;url:string;record:ReceivedFile;blob:Blob;persistent:boolean};
-type Callbacks={incoming:(peer:Device,files:FileInfo[])=>void; progress:(file:string,done:number,total:number,speed:number)=>void; saved:(download:Download)=>void; complete:(downloads:Download[])=>void; error:(message:string)=>void; waiting:()=>void; declined:()=>void};
+type Callbacks={incoming:(peer:Device,files:FileInfo[])=>void; progress:(file:string,done:number,total:number,speed:number)=>void; saved:(download:Download)=>void; complete:(downloads:Download[])=>void; error:(message:string)=>void; waiting:()=>void; declined:()=>void; route:(label:string)=>void};
 type Sink={write:(b:ArrayBuffer)=>Promise<void>;finish:()=>Promise<{blob:Blob;record:ReceivedFile}>;abort:()=>Promise<void>};
 export class Transfer {
- private pc?:RTCPeerConnection;private dc?:RTCDataChannel;private peer?:Device;private pendingIce:RTCIceCandidateInit[]=[];
+ private pc?:RTCPeerConnection;private dc?:RTCDataChannel;private peer?:Device;private pendingIce:RTCIceCandidateInit[]=[];private routeTimer?:number;
  private hash=new HashWorker(); private stopped=false;private isSender=false;private files:File[]=[];private incoming:FileInfo[]=[];
  private queue=Promise.resolve(); private acked=-1; private lastAck=Date.now(); private nextSeq=0;private runningBytes=0;private total=0;private started=0;private lastReport=0;private outstanding=new Map<number,number>();private outstandingBytes=0;private wake?:()=>void;private directory?:FileSystemDirectoryHandle;
  private approved=false; private signalHandler:(e:Event)=>void; private sink?:Sink; private downloads:Download[]=[];
  private awaiting=new Map<string,{resolve:(x:any)=>void;reject:(e:Error)=>void;timer:number}>();
  constructor(private discovery:Discovery,private cb:Callbacks){this.signalHandler=(e:Event)=>{const m=(e as CustomEvent).detail;void this.onSignal(m.from,m.data).catch(err=>this.fail(err));};discovery.addEventListener('signal',this.signalHandler);}
  private createPC(peer:Device,initiator:boolean){
-  this.peer=peer;const iceServers:RTCIceServer[]=[{urls:'stun:stun.l.google.com:19302'}];
+  this.peer=peer;const iceServers:RTCIceServer[]=[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}];
   // TURN credentials are configured at build time; do not place permanent secrets in public bundles.
   if(import.meta.env.VITE_TURN_URL && import.meta.env.VITE_TURN_USERNAME && import.meta.env.VITE_TURN_CREDENTIAL)iceServers.push({urls:import.meta.env.VITE_TURN_URL,username:import.meta.env.VITE_TURN_USERNAME,credential:import.meta.env.VITE_TURN_CREDENTIAL});
-  this.pc=new RTCPeerConnection({iceServers});
+  // Keep host candidates enabled: when both browsers share a Wi-Fi/LAN, ICE can select a local path.
+  // STUN is for connectivity checks; it does not carry file data.
+  this.pc=new RTCPeerConnection({iceServers,iceTransportPolicy:'all',iceCandidatePoolSize:4});
   this.pc.onicecandidate=e=>{if(e.candidate && this.peer)try{this.discovery.send(this.peer.id,{candidate:e.candidate.toJSON()});}catch{this.fail(new Error('Signaling disconnected'));}};
-  this.pc.onconnectionstatechange=()=>{if(['failed','closed'].includes(this.pc?.connectionState||'') && !this.stopped)this.fail(new Error('Peer connection closed. Please start again.'));};
+  this.pc.onconnectionstatechange=()=>{const state=this.pc?.connectionState;if(state==='connected'){void this.updateConnectionRoute();if(this.routeTimer)clearInterval(this.routeTimer);this.routeTimer=window.setInterval(()=>void this.updateConnectionRoute(),5000);}else if(['failed','closed'].includes(state||'')&&!this.stopped)this.fail(new Error('Peer connection closed. Please start again.'));};
   if(initiator)this.setChannel(this.pc.createDataChannel('agniwar',{ordered:true}));else this.pc.ondatachannel=e=>this.setChannel(e.channel);
  }
  private setChannel(dc:RTCDataChannel){this.dc=dc;dc.binaryType='arraybuffer';dc.bufferedAmountLowThreshold=WINDOW_BYTES/2;dc.onbufferedamountlow=()=>this.wake?.();
@@ -59,6 +61,20 @@ export class Transfer {
   if(this.peer?.id!==from)return;
   if(data.description){await this.pc!.setRemoteDescription(data.description);for(const c of this.pendingIce)await this.pc!.addIceCandidate(c);this.pendingIce=[];if(data.description.type==='offer'){const answer=await this.pc!.createAnswer();await this.pc!.setLocalDescription(answer);this.discovery.send(from,{description:this.pc!.localDescription});}}
   else if(data.candidate){if(this.pc!.remoteDescription)await this.pc!.addIceCandidate(data.candidate);else this.pendingIce.push(data.candidate);}
+ }
+ private async updateConnectionRoute(){
+  const pc=this.pc;if(!pc||pc.connectionState!=='connected')return;
+  try{
+   const stats=await pc.getStats();let pair:any;
+   for(const entry of stats.values()){const row=entry as any;if(row.type==='transport'&&row.selectedCandidatePairId){pair=stats.get(row.selectedCandidatePairId) as any;break;}}
+   if(!pair)for(const entry of stats.values()){const row=entry as any;if(row.type==='candidate-pair'&&row.state==='succeeded'&&row.nominated){pair=row;break;}}
+   if(!pair){this.cb.route('Secure peer-to-peer connection');return;}
+   const local=stats.get(pair.localCandidateId) as any;const remote=stats.get(pair.remoteCandidateId) as any;
+   const localType=local?.candidateType,remoteType=remote?.candidateType;
+   if(localType==='relay'||remoteType==='relay')this.cb.route('Encrypted relay connection');
+   else if(localType==='host'&&remoteType==='host')this.cb.route('Direct local-network connection');
+   else this.cb.route('Direct peer-to-peer connection');
+  }catch{this.cb.route('Secure peer-to-peer connection');}
  }
  private control(m:unknown){if(this.dc?.readyState!=='open')throw new Error('Data connection is not open');this.dc.send(JSON.stringify(m));}
  private async handleControl(m:any){
@@ -106,5 +122,5 @@ export class Transfer {
  private resolve(key:string,value:any){const p=this.awaiting.get(key);if(p){clearTimeout(p.timer);this.awaiting.delete(key);p.resolve(value);}}
  public reportError(error:unknown){this.fail(error);}
  private fail(error:unknown){if(this.stopped)return;const msg=error instanceof DOMException && error.name==='QuotaExceededError'?'Browser storage is full or its quota was exceeded. Free space or choose another storage method.':error instanceof Error?(error.message||`Browser operation failed (${error.name}).`):String(error);this.cb.error(msg);this.stop(true);}
- private stop(clean:boolean){if(this.stopped)return;this.stopped=true;this.wake?.();this.discovery.removeEventListener('signal',this.signalHandler);for(const p of this.awaiting.values()){clearTimeout(p.timer);p.reject(new Error('Transfer stopped'));}this.awaiting.clear();this.dc?.close();this.pc?.close();this.hash.close();if(clean){const sink=this.sink;if(sink)void this.queue.finally(()=>sink.abort()).catch(()=>{});}}
+ private stop(clean:boolean){if(this.stopped)return;this.stopped=true;if(this.routeTimer)clearInterval(this.routeTimer);this.routeTimer=undefined;this.wake?.();this.discovery.removeEventListener('signal',this.signalHandler);for(const p of this.awaiting.values()){clearTimeout(p.timer);p.reject(new Error('Transfer stopped'));}this.awaiting.clear();this.dc?.close();this.pc?.close();this.hash.close();if(clean){const sink=this.sink;if(sink)void this.queue.finally(()=>sink.abort()).catch(()=>{});}}
 }

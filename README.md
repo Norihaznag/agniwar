@@ -1,6 +1,6 @@
 # agniwar
 
-**Send. Connect. Done.** A lightweight browser-to-browser file transfer prototype. The signaling service coordinates presence and WebRTC; file data is sent over a data channel, not to that server. See [architecture](docs/architecture.md), [deployment](docs/deployment.md), and [privacy](docs/privacy.md), and [AdSense preparation](docs/adsense.md).
+**Send. Connect. Done.** A lightweight browser-to-browser file transfer tool for phones and computers on the same Wi-Fi or local network. Devices can be discovered automatically or paired with a one-time code; WebRTC attempts direct transfer paths so files can stay on the local network when the browser and router allow it. The signaling service coordinates presence and WebRTC; file data is sent over a data channel, not to that server. See [architecture](docs/architecture.md), [deployment](docs/deployment.md), and [privacy](docs/privacy.md), and [AdSense preparation](docs/adsense.md).
 
 ## Status: working prototype, not production-ready
 
