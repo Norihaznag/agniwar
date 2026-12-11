@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17261f">
+  <title>Agniwar — nearby sharing</title>
+  <style>
+    :root{color-scheme:light;--ink:#17261f;--muted:#6d7b72;--line:#e3e9e4;--paper:#f5f7f5;--green:#244b35;--mint:#e5efe7;--white:#fff;--danger:#a33d36}
+    *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+    button,input{font:inherit}button{cursor:pointer;border:0;border-radius:12px;padding:12px 16px;font-weight:650;background:var(--green);color:#fff}button.secondary{background:#e7ece8;color:var(--ink)}button:disabled{opacity:.5;cursor:wait}
+    .shell{max-width:980px;margin:0 auto;padding:28px 20px 56px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:30px}.brand{font-size:25px;letter-spacing:-1.2px;font-weight:850}.status{font-size:12px;color:#23643e;background:#e4f1e7;border-radius:99px;padding:6px 10px}
+    h1{font-size:clamp(27px,5vw,40px);line-height:1.1;letter-spacing:-1.5px;margin:0 0 9px}.sub{color:var(--muted);margin:0 0 26px}.grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(280px,.7fr);gap:18px}
+    .card{background:var(--white);border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 8px 28px #12241808}.card h2{font-size:17px;margin:0 0 15px;letter-spacing:-.3px}.drop{border:1.5px dashed #aab9ae;border-radius:15px;background:#fbfcfb;padding:30px 16px;text-align:center;transition:.15s}.drop.over{background:var(--mint);border-color:var(--green)}.drop strong{display:block;font-size:16px;margin:5px 0}.drop small,.muted{color:var(--muted)}.drop button{margin-top:13px}.file-list{margin-top:16px;display:grid;gap:8px}.file-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}.file-row:last-child{border:0}.file-icon{width:38px;height:38px;border-radius:11px;background:var(--mint);display:grid;place-items:center;font-size:17px}.file-meta{min-width:0;flex:1}.file-name{font-weight:650;overflow-wrap:anywhere}.file-size{font-size:12px;color:var(--muted)}.download{color:var(--green);font-weight:750;text-decoration:none;padding:8px}
+    .chat{display:flex;flex-direction:column;min-height:390px}.messages{display:flex;flex:1;flex-direction:column;gap:9px;max-height:360px;overflow:auto;padding:3px 0 14px}.bubble{padding:10px 13px;border-radius:13px;background:#f0f3f0;max-width:92%;overflow-wrap:anywhere}.bubble.phone{align-self:flex-end;background:var(--mint)}.bubble small{display:block;font-size:10px;color:var(--muted);margin-top:3px}.composer{display:flex;gap:8px}.composer input,.pin-input{width:100%;border:1px solid var(--line);background:#fff;border-radius:12px;padding:12px 13px;outline:none}.composer input:focus,.pin-input:focus{border-color:#668b70}.composer button{flex-shrink:0}
+    .progress-wrap{display:none;margin-top:14px}.progress-wrap.show{display:block}.progress{height:7px;background:#e7ece8;border-radius:20px;overflow:hidden;margin-top:7px}.progress span{display:block;height:100%;width:0;background:#2a6842;transition:width .1s}.empty{color:var(--muted);font-size:13px;padding:12px 0}.gate{max-width:430px;margin:9vh auto}.gate .card{padding:28px}.gate h1{font-size:31px}.pin-row{display:flex;gap:8px;margin-top:16px}.pin-input{text-align:center;font-size:25px;letter-spacing:8px;font-weight:800}.gate button{width:100%;margin-top:12px}.error{color:var(--danger);min-height:22px;font-size:13px;margin-top:7px}
+    footer{color:var(--muted);font-size:12px;text-align:center;margin-top:22px}#app{display:none}.hidden{display:none!important}
+    @media(max-width:760px){.shell{padding:22px 14px 36px}.grid{grid-template-columns:1fr}.card{padding:18px}.chat{min-height:330px}.top{margin-bottom:24px}}
+  </style>
+</head>
+<body>
+  <main class="shell gate" id="gate">
+    <div class="top"><div class="brand">agniwar</div><span class="status">LOCAL CONNECTION</span></div>
+    <section class="card">
+      <h1>Connect to your phone.</h1>
+      <p class="sub">Enter the six-digit code shown in Agniwar on your Android phone.</p>
+      <form id="pair-form">
+        <input id="pair-code" class="pin-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" minlength="6" placeholder="••••••" aria-label="Six digit pairing code" required>
+        <div class="error" id="pair-error"></div>
+        <button id="pair-button" type="submit">Connect securely</button>
+      </form>
+    </section>
+    <footer>Files stay on your local Wi-Fi. No cloud upload.</footer>
+  </main>
+
+  <main class="shell" id="app">
+    <header class="top"><div class="brand">agniwar</div><span class="status">● CONNECTED TO PHONE</span></header>
+    <h1>Share without limits.</h1>
+    <p class="sub">Send files to your phone, download files from it, or message instantly. Everything stays on this Wi-Fi network.</p>
+    <div class="grid">
+      <section class="card">
+        <h2>Send files to your phone</h2>
+        <div class="drop" id="drop-zone">
+          <div style="font-size:28px">⇧</div>
+          <strong>Drop files here</strong>
+          <small>Or browse your computer</small>
+          <div><button type="button" id="browse-button">Choose files</button></div>
+          <input type="file" id="file-input" multiple hidden>
+        </div>
+        <div class="progress-wrap" id="progress-wrap">
+          <div id="progress-label" class="muted">Uploading…</div>
+          <div class="progress"><span id="progress-bar"></span></div>
+        </div>
+        <div class="file-list" id="phone-files"></div>
+      </section>
+      <section class="card chat">
+        <h2>Messages</h2>
+        <div class="messages" id="messages"><div class="empty">Messages between this computer and your phone appear here.</div></div>
+        <form class="composer" id="message-form">
+          <input id="message-input" type="text" maxlength="4000" placeholder="Write a message…" autocomplete="off">
+          <button type="submit" id="message-send">Send</button>
+        </form>
+      </section>
+    </div>
+    <footer>Agniwar local sharing • Keep the app open on your phone while transferring.</footer>
+  </main>
+
+<script>
+(() => {
+  const byId = id => document.getElementById(id);
+  const gate = byId("gate"), app = byId("app");
+  let socket = null, reconnectTimer = null, seenEvents = new Set();
+
+  const formatSize = bytes => {
+    if (bytes < 1024) return bytes + " B";
+    const units = ["KB", "MB", "GB", "TB"];
+    let value = bytes / 1024, index = 0;
+    while (value >= 1024 && index < units.length - 1) { value /= 1024; index++; }
+    return value.toFixed(value >= 10 ? 1 : 2) + " " + units[index];
+  };
+
+  function showApp() {
+    gate.style.display = "none";
+    app.style.display = "block";
+    refreshFiles();
+    connectSocket();
+  }
+
+  async function checkSession() {
+    try {
+      const response = await fetch("/api/files", { credentials: "same-origin" });
+      if (response.ok) showApp();
+    } catch (_) {}
+  }
+
+  byId("pair-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = byId("pair-button");
+    const error = byId("pair-error");
+    const code = byId("pair-code").value.replace(/\D/g, "");
+    if (code.length !== 6) { error.textContent = "Enter all six digits."; return; }
+    button.disabled = true;
+    error.textContent = "";
+    try {
+      const response = await fetch("/api/pair", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ code })
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload.ok) throw new Error(payload.error || "Could not connect.");
+      showApp();
+    } catch (problem) {
+      error.textContent = problem.message || "Could not connect to the phone.";
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  function connectSocket() {
+    if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) return;
+    const scheme = location.protocol === "https:" ? "wss:" : "ws:";
+    socket = new WebSocket(scheme + "//" + location.host + "/ws");
+    socket.addEventListener("message", event => {
+      try {
+        const item = JSON.parse(event.data);
+        if (item.kind === "message") appendMessage(item.text, item.sender || "Phone", item.timestamp);
+        if (item.kind === "file_received" || item.kind === "file_shared") refreshFiles();
+      } catch (_) {}
+    });
+    socket.addEventListener("close", () => {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = setTimeout(connectSocket, 1600);
+    });
+  }
+
+  function appendMessage(text, sender, timestamp) {
+    const id = sender + "|" + text + "|" + timestamp;
+    if (seenEvents.has(id)) return;
+    seenEvents.add(id);
+    if (seenEvents.size > 300) seenEvents.clear();
+
+    const list = byId("messages");
+    const empty = list.querySelector(".empty");
+    if (empty) empty.remove();
+    const bubble = document.createElement("div");
+    bubble.className = "bubble" + (sender === "Phone" ? " phone" : "");
+    const content = document.createElement("div");
+    content.textContent = text;
+    const meta = document.createElement("small");
+    meta.textContent = sender + " · " + new Date(timestamp || Date.now()).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    bubble.append(content, meta);
+    list.appendChild(bubble);
+    list.scrollTop = list.scrollHeight;
+  }
+
+  byId("message-form").addEventListener("submit", event => {
+    event.preventDefault();
+    const input = byId("message-input");
+    const value = input.value.trim();
+    if (!value) return;
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+      connectSocket();
+      return;
+    }
+    socket.send(JSON.stringify({ kind: "message", text: value }));
+    input.value = "";
+  });
+
+  async function refreshFiles() {
+    try {
+      const response = await fetch("/api/files", { credentials: "same-origin" });
+      if (response.status === 401) { location.reload(); return; }
+      if (!response.ok) throw new Error("Could not load files");
+      const files = await response.json();
+      const list = byId("phone-files");
+      list.replaceChildren();
+      const heading = document.createElement("div");
+      heading.className = "muted";
+      heading.style.cssText = "font-size:12px;margin:17px 0 3px";
+      heading.textContent = "FILES READY ON YOUR PHONE · " + files.length;
+      list.appendChild(heading);
+      if (!files.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.textContent = "Add files in the Agniwar phone app to download them here.";
+        list.appendChild(empty);
+      }
+      files.forEach(file => {
+        const row = document.createElement("div");
+        row.className = "file-row";
+        const icon = document.createElement("div");
+        icon.className = "file-icon";
+        icon.textContent = "▤";
+        const meta = document.createElement("div");
+        meta.className = "file-meta";
+        const name = document.createElement("div");
+        name.className = "file-name";
+        name.textContent = file.name;
+        const size = document.createElement("div");
+        size.className = "file-size";
+        size.textContent = formatSize(file.size);
+        meta.append(name, size);
+        const link = document.createElement("a");
+        link.className = "download";
+        link.href = "/api/download/" + encodeURIComponent(file.name);
+        link.textContent = "↓";
+        link.setAttribute("aria-label", "Download " + file.name);
+        row.append(icon, meta, link);
+        list.appendChild(row);
+      });
+    } catch (_) {}
+  }
+
+  function uploadFiles(files) {
+    if (!files || !files.length) return;
+    const form = new FormData();
+    Array.from(files).forEach(file => form.append("files", file, file.name));
+    const wrap = byId("progress-wrap"), bar = byId("progress-bar"), label = byId("progress-label");
+    wrap.classList.add("show");
+    label.textContent = "Preparing upload…";
+    bar.style.width = "0%";
+    const request = new XMLHttpRequest();
+    request.open("POST", "/api/upload");
+    request.upload.onprogress = event => {
+      if (!event.lengthComputable) return;
+      const percent = Math.round(event.loaded / event.total * 100);
+      bar.style.width = percent + "%";
+      label.textContent = "Uploading · " + percent + "%";
+    };
+    request.onload = () => {
+      try {
+        const result = JSON.parse(request.responseText);
+        if (request.status < 200 || request.status >= 300) throw new Error(result.error || "Upload failed.");
+        label.textContent = "Upload complete";
+        refreshFiles();
+      } catch (error) {
+        label.textContent = error.message || "Upload failed.";
+      }
+      setTimeout(() => wrap.classList.remove("show"), 2500);
+    };
+    request.onerror = () => {
+      label.textContent = "Connection interrupted. Please try again.";
+      setTimeout(() => wrap.classList.remove("show"), 3500);
+    };
+    request.send(form);
+  }
+
+  byId("browse-button").addEventListener("click", () => byId("file-input").click());
+  byId("file-input").addEventListener("change", event => {
+    uploadFiles(event.target.files);
+    event.target.value = "";
+  });
+  const drop = byId("drop-zone");
+  ["dragenter", "dragover"].forEach(name => drop.addEventListener(name, event => {
+    event.preventDefault(); drop.classList.add("over");
+  }));
+  ["dragleave", "drop"].forEach(name => drop.addEventListener(name, event => {
+    event.preventDefault(); drop.classList.remove("over");
+  }));
+  drop.addEventListener("drop", event => uploadFiles(event.dataTransfer.files));
+
+  checkSession();
+  setInterval(() => { if (app.style.display === "block") refreshFiles(); }, 7000);
+})();
+</script>
+</body>
+</html>

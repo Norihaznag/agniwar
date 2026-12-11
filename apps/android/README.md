@@ -1,34 +1,85 @@
-# Agniwar Android 2.0
+# Agniwar Android 2.1
 
-Agniwar is a native Android LAN file-transfer and messaging app. It does not embed or load the Agniwar website or PWA.
+Agniwar turns an Android phone into a temporary local file-sharing server. A laptop, desktop, tablet or another phone connects through its normal browser. No desktop application, account, cloud relay or internet connection is required.
+
+## How to connect a laptop
+
+1. Connect the Android phone and laptop to the same ordinary Wi-Fi network.
+2. Open Agniwar on Android and tap **Start sharing**.
+3. The phone displays a local address, QR code and six-digit pairing code.
+4. On the laptop, open the exact address shown by the phone (for example `http://192.168.1.23:38889`).
+5. Enter the six-digit code shown in the Android app.
+6. Use the browser page to upload files to the phone, download files prepared on the phone, and exchange live messages.
+
+The address above is an example only. The phone detects its own IPv4 address and chooses an available Agniwar port.
 
 ## Architecture
 
-- Kotlin: Android screen, document picker, local TCP receiver, UDP device discovery, saving received files.
-- Rust: native TCP sender compiled as an Android shared library and called from Kotlin through JNI.
-- Discovery: UDP broadcast on port 38888.
-- Transfer: direct TCP connection to the receiving device on port 38889.
-- Protocol: AGNW magic, packet type, UTF-8 filename length, 64-bit payload length, filename, then payload bytes.
-- No account, cloud relay, or internet service is required for same-Wi-Fi discovery and transfers.
+- **Kotlin Android:** simple sharing screen, local address detection, QR generation, document picker, staging phone-selected files, copying incoming files to Android Downloads, and the foreground sharing notification/service.
+- **Rust:** embedded Axum HTTP server, pairing/session checks, streaming multipart uploads, file downloads, WebSocket messaging, and event delivery to the Android screen through JNI.
+- **Laptop interface:** a responsive HTML/CSS/JavaScript page embedded in the Rust library and served directly by the phone at `/`.
+- **HTTP API:** `POST /api/pair`, `GET /api/files`, `POST /api/upload`, and `GET /api/download/{name}`.
+- **Live messages:** authenticated WebSocket at `/ws`.
+- **Default port:** TCP 38889, with a small fallback range when that port is already occupied.
+- **File limits:** 20 GB per uploaded file; messages are limited to 1 MB.
+- **Authentication:** a six-digit pairing code, rate-limited to eight failed attempts per client IP per minute, then an HTTP-only same-site session cookie.
+
+## File locations
+
+- Files selected on the phone are copied into the app's private Agniwar share folder and listed on the laptop page for download.
+- Files uploaded from the laptop are first saved into the app's private receive folder. On Android 10 and newer, Agniwar then copies them to `Download/Agniwar` using MediaStore.
+- On older Android versions, incoming files remain in the app's private storage because the app does not request broad storage access.
 
 ## Build
 
 Requires JDK 17, Android SDK platform 36, NDK 27.2.12479018, Rust stable, cargo-ndk and Gradle 8.11.1.
 
-From apps/android run cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o app/src/main/jniLibs build --manifest-path rust/Cargo.toml --release, then gradle assembleDebug.
+From the repository root, test the Rust server on the host:
 
-Install with adb install -r app/build/outputs/apk/debug/app-debug.apk.
+```bash
+cd apps/android/rust
+cargo test
+```
 
-## Current limitations / QA required
+Build Android native libraries:
 
-- This first native implementation supports Android-to-Android discovery, file sending, file receiving, and short text messages on the same reachable WLAN.
-- Incoming files are saved in app-specific external Downloads storage. A later UX pass should expose a share/open action and use the public Downloads collection.
-- The current discovery method uses IPv4 broadcast. Some guest Wi-Fi networks, AP isolation, mesh networks, VPNs, and mobile hotspots block peer-to-peer traffic.
-- Rust currently handles outbound file/message framing and TCP writes. Kotlin accepts incoming connections and writes received payloads.
-- Transfer speed depends on the router, Wi-Fi band, signal, and device hardware. No speed claim is made until measured on real devices.
-- Test on at least two physical Android devices, including large files, Unicode filenames, interrupted transfers, and both directions, before Play publication.
-- Ads are intentionally disabled in this native-engine rebuild until the core transfer UX and network behavior are verified. Native AdMob + UMP can be reintroduced without a WebView.
+```bash
+cd apps/android/rust
+cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o ../app/src/main/jniLibs build --release
+```
 
-## Permissions
+Build the Android APK:
 
-The app uses Internet/network-state and Wi-Fi multicast permissions for local-network sockets and discovery. It does not need location access or broad storage permission for the document picker.
+```bash
+cd apps/android
+gradle --no-daemon assembleDebug
+```
+
+Install with:
+
+```bash
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+## Network and safety notes
+
+- Use a trusted home or office Wi-Fi network. This is a local HTTP service, not an end-to-end encrypted internet service; do not use it on an untrusted public or guest network.
+- Both devices must be allowed to communicate directly. Guest-network client isolation, some mesh configurations, VPNs and hotspot settings can block local connections.
+- Keep Agniwar sharing active on the phone while transferring. The foreground notification includes a Stop action.
+- Stopping the session closes the local server and invalidates its in-memory browser sessions.
+- The phone and laptop must be on the same reachable LAN. Typing `localhost` on the laptop will not work; use the exact phone address shown in Agniwar.
+- File transfer performance depends on Wi-Fi quality, router capacity and device storage. No speed claim is made without real-device benchmarking.
+
+## QA still required
+
+CI verifies Rust tests and compiles the APK/AAB, but it cannot verify real Wi-Fi behavior. Before release, test with a physical Android phone and Windows, Linux and macOS browsers:
+
+- laptop to phone and phone to laptop;
+- multiple files, large files, Unicode names and duplicate names;
+- messages in both directions;
+- incorrect pairing code and expired session;
+- stop sharing during an active transfer;
+- screen off/background behavior and the Android foreground-service timeout;
+- Wi-Fi changes, guest networks and client isolation.
+
+Native AdMob and UMP remain disabled until this complete local-sharing workflow has been validated on physical devices.

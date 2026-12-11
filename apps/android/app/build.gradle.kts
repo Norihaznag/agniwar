@@ -27,8 +27,8 @@ android {
         applicationId = "com.agniwar.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 3
-        versionName = "2.0.0"
+        versionCode = 4
+        versionName = "2.1.0"
     }
 
     signingConfigs {
@@ -59,4 +59,8 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+}
+
+dependencies {
+    implementation("com.google.zxing:core:3.5.3")
 }
