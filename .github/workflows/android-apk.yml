@@ -42,30 +42,23 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
-      - name: Inspect resolved AndroidX Browser AARs
-        working-directory: apps/android
+      - name: Clear cached Android resource transforms
         run: |
-          gradle --no-daemon :app:dependencies --configuration debugRuntimeClasspath
-          for VERSION in 1.9.0 1.10.0; do
-            echo "===== ANDROIDX BROWSER $VERSION ====="
-            DIR="$HOME/.gradle/caches/modules-2/files-2.1/androidx.browser/browser/$VERSION"
-            if [ ! -d "$DIR" ]; then
-              echo "Not cached"
-              continue
-            fi
-            while IFS= read -r AAR; do
-              echo "Archive: $AAR"
-              sha256sum "$AAR"
-              while IFS= read -r ENTRY; do
-                echo "--- $ENTRY ---"
-                unzip -p "$AAR" "$ENTRY" | nl -ba | sed -n '1,160p'
-              done < <(unzip -Z1 "$AAR" | grep -E '^res/values[^/]*/[^/]+\.xml$' || true)
-            done < <(find "$DIR" -type f -name "*.aar" -print)
-          done
+          rm -rf "$HOME/.gradle/caches/8.11.1/transforms"
+          rm -rf "$HOME/.gradle/caches/transforms-4"
 
       - name: Build debug APK
         working-directory: apps/android
-        run: gradle --no-daemon assembleDebug
+        shell: bash
+        run: |
+          if gradle --no-daemon assembleDebug; then
+            exit 0
+          else
+            BUILD_STATUS=$?
+            echo "===== TRANSFORMED ANDROIDX BROWSER RESOURCE FILES ====="
+            find "$HOME/.gradle/caches/8.11.1/transforms" -path '*/browser-*/res/values/values.xml' -print -exec sed -n '1,40p' {} \; || true
+            exit "$BUILD_STATUS"
+          fi
 
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
