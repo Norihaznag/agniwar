@@ -1,3 +1,8 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
 val releaseStoreFile = System.getenv("AGNIWAR_KEYSTORE_PATH")
 val releaseStorePassword = System.getenv("AGNIWAR_STORE_PASSWORD")
 val releaseKeyAlias = System.getenv("AGNIWAR_KEY_ALIAS")
@@ -12,11 +17,6 @@ if (releaseBuildRequested && listOf(
     ).any { it.isNullOrBlank() }
 ) {
     throw GradleException("Release signing is missing. Set AGNIWAR_KEYSTORE_PATH, AGNIWAR_STORE_PASSWORD, AGNIWAR_KEY_ALIAS and AGNIWAR_KEY_PASSWORD.")
-}
-
-plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
 }
 
 android {
