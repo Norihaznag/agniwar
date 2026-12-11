@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Agniwar</string>
-    <string name="browser_required">Agniwar could not open. Check your internet connection and try again.</string>
-    <string name="privacy_options">Privacy options</string>
-    <string name="download_saved">File saved to Downloads/Agniwar.</string>
-    <string name="download_saved_private">File saved in Agniwar app storage. Open it from your device's Files app.</string>
-    <string name="download_failed">Could not save the downloaded file.</string>
+    <string name="agniwar_browser_required">Agniwar could not open. Check your internet connection and try again.</string>
+    <string name="agniwar_privacy_options">Privacy options</string>
+    <string name="agniwar_download_saved">File saved to Downloads/Agniwar.</string>
+    <string name="agniwar_download_saved_private">File saved in Agniwar storage. Find it in your device Files app.</string>
+    <string name="agniwar_download_failed">Could not save the downloaded file.</string>
 </resources>
