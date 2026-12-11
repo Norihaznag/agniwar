@@ -80,7 +80,7 @@ class MainActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
         }
         privacyOptionsButton = Button(this).apply {
-            text = getString(R.string.privacy_options)
+            text = getString(R.string.agniwar_privacy_options)
             textSize = 12f
             isAllCaps = false
             visibility = View.GONE
@@ -150,7 +150,7 @@ class MainActivity : Activity() {
             ) {
                 super.onReceivedError(view, request, error)
                 if (request.isForMainFrame && isTrustedAgniwarUrl(request.url)) {
-                    Toast.makeText(this@MainActivity, R.string.browser_required, Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@MainActivity, R.string.agniwar_browser_required, Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -194,7 +194,7 @@ class MainActivity : Activity() {
                         .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
                     (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
                 } catch (_: Exception) {
-                    Toast.makeText(this, R.string.download_failed, Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, R.string.agniwar_download_failed, Toast.LENGTH_LONG).show()
                 }
             }
         })
@@ -378,7 +378,7 @@ class MainActivity : Activity() {
                 android.util.Log.e(TAG, "Could not finish Blob download", error)
                 session.file.delete()
                 activity.runOnUiThread {
-                    Toast.makeText(activity, R.string.download_failed, Toast.LENGTH_LONG).show()
+                    Toast.makeText(activity, R.string.agniwar_download_failed, Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -395,7 +395,7 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun notifyDownloadError() {
             activity.runOnUiThread {
-                Toast.makeText(activity, R.string.download_failed, Toast.LENGTH_LONG).show()
+                Toast.makeText(activity, R.string.agniwar_download_failed, Toast.LENGTH_LONG).show()
             }
         }
 
@@ -417,7 +417,7 @@ class MainActivity : Activity() {
                     values.put(MediaStore.Downloads.IS_PENDING, 0)
                     activity.contentResolver.update(uri, values, null, null)
                     activity.runOnUiThread {
-                        Toast.makeText(activity, R.string.download_saved, Toast.LENGTH_LONG).show()
+                        Toast.makeText(activity, R.string.agniwar_download_saved, Toast.LENGTH_LONG).show()
                     }
                 } catch (error: Exception) {
                     activity.contentResolver.delete(uri, null, null)
@@ -435,7 +435,7 @@ class MainActivity : Activity() {
                 }
                 session.file.delete()
                 activity.runOnUiThread {
-                    Toast.makeText(activity, R.string.download_saved_private, Toast.LENGTH_LONG).show()
+                    Toast.makeText(activity, R.string.agniwar_download_saved_private, Toast.LENGTH_LONG).show()
                 }
             }
         }
