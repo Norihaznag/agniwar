@@ -57,6 +57,11 @@ jobs:
             BUILD_STATUS=$?
             echo "===== TRANSFORMED ANDROIDX BROWSER RESOURCE FILES ====="
             find "$HOME/.gradle/caches/8.11.1/transforms" -path '*/browser-*/res/values/values.xml' -print -exec sed -n '1,40p' {} \; || true
+            echo "===== ALL TRANSFORMED DEFINITIONS OF THE FAILED RESOURCE ====="
+            grep -R -n -E 'download_saved_private|\\\\u\\{str\\}' "$HOME/.gradle/caches/8.11.1/transforms" "$PWD/app/build/intermediates" "$PWD/app/src/main/res" --include='*.xml' || true
+            echo "===== MERGED DEBUG VALUES ====="
+            MERGED="$PWD/app/build/intermediates/incremental/debug/mergeDebugResources/merged.dir/values/values.xml"
+            if [ -f "$MERGED" ]; then sed -n '1,160p' "$MERGED"; fi
             exit "$BUILD_STATUS"
           fi
 
