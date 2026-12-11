@@ -44,13 +44,14 @@ jobs:
           test -n "$KEYSTORE_BASE64" || (echo "Missing AGNIWAR_KEYSTORE_BASE64 secret" && exit 1)
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/agniwar-upload-key.jks"
 
-      - name: Build signed AAB
+      - name: Build signed AAB (test ads)
         working-directory: apps/android
         env:
           AGNIWAR_KEYSTORE_PATH: ${{ runner.temp }}/agniwar-upload-key.jks
           AGNIWAR_STORE_PASSWORD: ${{ secrets.AGNIWAR_STORE_PASSWORD }}
           AGNIWAR_KEY_ALIAS: ${{ secrets.AGNIWAR_KEY_ALIAS }}
           AGNIWAR_KEY_PASSWORD: ${{ secrets.AGNIWAR_KEY_PASSWORD }}
+          AGNIWAR_USE_TEST_ADS: "true"
         run: |
           test -n "$AGNIWAR_STORE_PASSWORD"
           test -n "$AGNIWAR_KEY_ALIAS"
