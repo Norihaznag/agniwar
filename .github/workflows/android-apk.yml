@@ -42,20 +42,26 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
-      - name: Inspect resolved AndroidX Browser AAR
+      - name: Inspect resolved AndroidX Browser AARs
         working-directory: apps/android
         run: |
           gradle --no-daemon :app:dependencies --configuration debugRuntimeClasspath
-          echo "Resolved AndroidX Browser archive:"
-          find "$HOME/.gradle/caches/modules-2/files-2.1/androidx.browser/browser" -type f -name "*.aar" -print
-          AAR="$(find "$HOME/.gradle/caches/modules-2/files-2.1/androidx.browser/browser" -type f -name "*.aar" | head -n 1)"
-          if [ -n "$AAR" ]; then
-            echo "Inspecting $AAR"
-            unzip -p "$AAR" res/values/values.xml | nl -ba | sed -n '1,100p'
-          else
-            echo "AndroidX Browser AAR was not found in the Gradle cache."
-            exit 1
-          fi
+          for VERSION in 1.9.0 1.10.0; do
+            echo "===== ANDROIDX BROWSER $VERSION ====="
+            DIR="$HOME/.gradle/caches/modules-2/files-2.1/androidx.browser/browser/$VERSION"
+            if [ ! -d "$DIR" ]; then
+              echo "Not cached"
+              continue
+            fi
+            while IFS= read -r AAR; do
+              echo "Archive: $AAR"
+              sha256sum "$AAR"
+              while IFS= read -r ENTRY; do
+                echo "--- $ENTRY ---"
+                unzip -p "$AAR" "$ENTRY" | nl -ba | sed -n '1,160p'
+              done < <(unzip -Z1 "$AAR" | grep -E '^res/values[^/]*/[^/]+\.xml$' || true)
+            done < <(find "$DIR" -type f -name "*.aar" -print)
+          done
 
       - name: Build debug APK
         working-directory: apps/android
