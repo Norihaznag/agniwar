@@ -42,28 +42,9 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
-      - name: Clear cached Android resource transforms
-        run: |
-          rm -rf "$HOME/.gradle/caches/8.11.1/transforms"
-          rm -rf "$HOME/.gradle/caches/transforms-4"
-
       - name: Build debug APK
         working-directory: apps/android
-        shell: bash
-        run: |
-          if gradle --no-daemon assembleDebug; then
-            exit 0
-          else
-            BUILD_STATUS=$?
-            echo "===== TRANSFORMED ANDROIDX BROWSER RESOURCE FILES ====="
-            find "$HOME/.gradle/caches/8.11.1/transforms" -path '*/browser-*/res/values/values.xml' -print -exec sed -n '1,40p' {} \; || true
-            echo "===== ALL TRANSFORMED DEFINITIONS OF THE FAILED RESOURCE ====="
-            grep -R -n -E 'download_saved_private|\\\\u\\{str\\}' "$HOME/.gradle/caches/8.11.1/transforms" "$PWD/app/build/intermediates" "$PWD/app/src/main/res" --include='*.xml' || true
-            echo "===== MERGED DEBUG VALUES ====="
-            MERGED="$PWD/app/build/intermediates/incremental/debug/mergeDebugResources/merged.dir/values/values.xml"
-            if [ -f "$MERGED" ]; then sed -n '1,160p' "$MERGED"; fi
-            exit "$BUILD_STATUS"
-          fi
+        run: gradle --no-daemon assembleDebug
 
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
