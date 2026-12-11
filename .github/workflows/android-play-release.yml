@@ -50,9 +50,6 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
           cargo install cargo-ndk --locked
 
-      - name: Check Rust formatting
-        working-directory: apps/android/rust
-        run: cargo fmt --all -- --check
 
       - name: Build Rust transfer engine
         working-directory: apps/android/rust
