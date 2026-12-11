@@ -20,9 +20,10 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var messages: TextView
     private lateinit var messageInput: EditText
-    private var selectedPeer: Peer? = null
-    private var running = true
+    @Volatile private var selectedPeer: Peer? = null
+    @Volatile private var running = true
     private var multicastLock: WifiManager.MulticastLock? = null
+    @Volatile private var receiveServer: ServerSocket? = null
     private val tcpPort = 38889
     private val discoveryPort = 38888
     private val peerTtlMs = 12_000L
@@ -135,12 +136,23 @@ class MainActivity : Activity() {
                         if (fields.size == 3 && fields[0] == "AGNIWAR") {
                             val peer = Peer(packet.address.hostAddress ?: continue, fields[1].toIntOrNull() ?: continue, fields[2])
                             if (peer.host != localIp()) {
-                                synchronized(peers) { peers[peer.host] = peer }
+                                synchronized(peers) {
+                                    peers[peer.host] = peer
+                                    if (selectedPeer?.host == peer.host) selectedPeer = peer
+                                }
                                 runOnUiThread { status.text = "Devices on your network"; renderPeers() }
                             }
                         }
                     } catch (_: SocketTimeoutException) {}
-                    synchronized(peers) { peers.entries.removeAll { System.currentTimeMillis() - it.value.seen > peerTtlMs } }
+                    synchronized(peers) {
+                        val expiredHosts = peers.filterValues {
+                            System.currentTimeMillis() - it.seen > peerTtlMs
+                        }.keys.toList()
+                        expiredHosts.forEach { host ->
+                            peers.remove(host)
+                            if (selectedPeer?.host == host) selectedPeer = null
+                        }
+                    }
                     runOnUiThread { renderPeers() }
                 }
             }
@@ -215,8 +227,11 @@ class MainActivity : Activity() {
             val name = queryName(uri)
             val temp = File(cacheDir, "out-${System.nanoTime()}")
             contentResolver.openInputStream(uri)!!.use { input -> FileOutputStream(temp).use { output -> input.copyTo(output) } }
-            val error = NativeTransfer.sendFile(peer.host, peer.port, temp.absolutePath, name)
-            temp.delete()
+            val error = try {
+                NativeTransfer.sendFile(peer.host, peer.port, temp.absolutePath, name)
+            } finally {
+                temp.delete()
+            }
             if (error.isNotEmpty()) throw IOException(error)
             addActivity("Sent $name to ${peer.name}")
         } catch (e: Exception) { addActivity("Could not send file: ${e.message}") }
@@ -234,6 +249,10 @@ class MainActivity : Activity() {
         val peer = selectedPeer ?: run { toast("Choose a nearby device first."); return }
         val text = messageInput.text.toString().trim()
         if (text.isEmpty()) return
+        if (text.toByteArray(Charsets.UTF_8).size > 1024 * 1024) {
+            toast("Messages must be 1 MB or smaller.")
+            return
+        }
         workers.execute {
             val error = NativeTransfer.sendMessage(peer.host, peer.port, text)
             if (error.isEmpty()) {
@@ -246,16 +265,19 @@ class MainActivity : Activity() {
     private fun acceptTransfers() {
         try {
             ServerSocket(tcpPort).use { server ->
+                receiveServer = server
                 while (running) {
                     val socket = server.accept()
                     workers.execute { receive(socket) }
                 }
+                receiveServer = null
             }
         } catch (e: Exception) { if (running) runOnUiThread { status.text = "Receive service error: ${e.message}" } }
     }
 
     private fun receive(socket: Socket) {
         socket.use { s ->
+            var partialFile: File? = null
             try {
                 s.soTimeout = 120_000
                 val input = DataInputStream(BufferedInputStream(s.getInputStream()))
@@ -266,26 +288,55 @@ class MainActivity : Activity() {
                 val size = input.readLong()
                 if (size < 0 || size > 20L * 1024 * 1024 * 1024) throw IOException("Invalid file size")
                 val nameBytes = ByteArray(nameLength); input.readFully(nameBytes)
-                val name = String(nameBytes, Charsets.UTF_8).filter { it.isLetterOrDigit() || it in " ._-()" }.take(160).ifBlank { "received-file" }
+                val name = String(nameBytes, Charsets.UTF_8)
+                    .filter { it.isLetterOrDigit() || it in " ._-()" }
+                    .take(160)
+                    .trim()
+                    .trim('.')
+                    .ifBlank { "received-file" }
                 if (type == 2) {
-                    val bytes = ByteArray(size.toInt()); input.readFully(bytes)
+                    if (size > 1024L * 1024L) throw IOException("Message exceeds the 1 MB limit")
+                    val bytes = ByteArray(size.toInt())
+                    input.readFully(bytes)
                     addActivity("Message received: ${String(bytes, Charsets.UTF_8)}")
                 } else if (type == 1) {
                     val dir = getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS) ?: filesDir
-                    if (!dir.exists()) dir.mkdirs()
-                    val output = File(dir, name)
+                    if (!dir.exists() && !dir.mkdirs()) throw IOException("Cannot create download folder")
+                    val output = createUniqueFile(dir, name)
+                    partialFile = output
                     FileOutputStream(output).use { out ->
-                        val buffer = ByteArray(256 * 1024); var remaining = size
+                        val buffer = ByteArray(256 * 1024)
+                        var remaining = size
                         while (remaining > 0) {
                             val count = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
                             if (count < 0) throw EOFException("Transfer interrupted")
-                            out.write(buffer, 0, count); remaining -= count
+                            out.write(buffer, 0, count)
+                            remaining -= count
                         }
                     }
-                    addActivity("Received $name • ${formatSize(size)}")
+                    partialFile = null
+                    addActivity("Received ${output.name} • ${formatSize(size)}")
                 } else throw IOException("Unsupported transfer type")
-            } catch (e: Exception) { addActivity("Incoming transfer failed: ${e.message}") }
+            } catch (e: Exception) {
+                partialFile?.delete()
+                addActivity("Incoming transfer failed: ${e.message}")
+            }
         }
+    }
+
+    private fun createUniqueFile(directory: File, originalName: String): File {
+        val safeName = originalName.trim().trim('.').ifBlank { "received-file" }
+        val dot = safeName.lastIndexOf('.').takeIf { it > 0 } ?: safeName.length
+        val base = safeName.substring(0, dot)
+        val extension = safeName.substring(dot)
+        for (index in 1..10_000) {
+            val candidate = File(
+                directory,
+                if (index == 1) safeName else "$base ($index)$extension"
+            )
+            if (candidate.createNewFile()) return candidate
+        }
+        throw IOException("Could not create a unique destination file")
     }
 
     private fun formatSize(bytes: Long): String = if (bytes < 1_000_000) "${bytes / 1000} KB" else "${bytes / 1_000_000} MB"
@@ -295,6 +346,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         running = false
+        try { receiveServer?.close() } catch (_: Exception) {}
         try { multicastLock?.release() } catch (_: Exception) {}
         workers.shutdownNow()
         super.onDestroy()
