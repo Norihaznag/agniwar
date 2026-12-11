@@ -50,10 +50,14 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
           cargo install cargo-ndk --locked
 
+      - name: Check Rust formatting
+        working-directory: apps/android/rust
+        run: cargo fmt --all -- --check
+
       - name: Build Rust transfer engine
-        working-directory: apps/android
+        working-directory: apps/android/rust
         run: |
-          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o app/src/main/jniLibs build --manifest-path rust/Cargo.toml --release
+          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o ../app/src/main/jniLibs build --release
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
