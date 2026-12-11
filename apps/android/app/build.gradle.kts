@@ -26,7 +26,7 @@ android {
     defaultConfig {
         applicationId = "com.agniwar.app"
         minSdk = 24
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 3
         versionName = "2.0.0"
     }
