@@ -2,6 +2,12 @@ name: Android Play release AAB
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "apps/android/**"
+      - ".github/workflows/android-play-release.yml"
 
 permissions:
   contents: read
