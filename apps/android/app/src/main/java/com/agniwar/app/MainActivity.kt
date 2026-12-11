@@ -323,7 +323,7 @@ class MainActivity : Activity() {
         val running = try { NativeTransfer.isServerRunning() } catch (_: Exception) { false }
         val requested = preferences.getBoolean(KEY_HOSTING_REQUESTED, false)
 
-        startButton.isEnabled = !running
+        startButton.isEnabled = !running && !requested
         stopButton.isEnabled = running || requested
 
         if (!running) {
@@ -561,6 +561,7 @@ class MainActivity : Activity() {
         if (!source.isFile) return
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            var pendingUri: Uri? = null
             try {
                 val values = ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, source.name)
@@ -576,14 +577,19 @@ class MainActivity : Activity() {
                 }
                 val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                     ?: throw java.io.IOException("Could not create Downloads entry.")
+                pendingUri = uri
                 contentResolver.openOutputStream(uri)?.use { output ->
                     FileInputStream(source).use { input -> input.copyTo(output, 256 * 1024) }
                 } ?: throw java.io.IOException("Could not open Downloads entry.")
                 val completed = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
                 contentResolver.update(uri, completed, null, null)
+                pendingUri = null
                 source.delete()
                 addActivity("Received " + name + " • Saved to Downloads/Agniwar.")
             } catch (error: Exception) {
+                pendingUri?.let { uri ->
+                    try { contentResolver.delete(uri, null, null) } catch (_: Exception) {}
+                }
                 addActivity("Received " + name + ", but could not copy it to Downloads: " + (error.message ?: "error"))
             }
         } else {

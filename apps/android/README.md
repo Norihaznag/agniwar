@@ -61,6 +61,10 @@ Install with:
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
+## Future Android permission change
+
+- The app currently targets Android API 36. If the target is raised to Android 17 / API 37, the app must declare and request the new `ACCESS_LOCAL_NETWORK` permission before using local-network sockets.
+
 ## Network and safety notes
 
 - Use a trusted home or office Wi-Fi network. This is a local HTTP service, not an end-to-end encrypted internet service; do not use it on an untrusted public or guest network.
