@@ -42,6 +42,21 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
+      - name: Inspect resolved AndroidX Browser AAR
+        working-directory: apps/android
+        run: |
+          gradle --no-daemon :app:dependencies --configuration debugRuntimeClasspath
+          echo "Resolved AndroidX Browser archive:"
+          find "$HOME/.gradle/caches/modules-2/files-2.1/androidx.browser/browser" -type f -name "*.aar" -print
+          AAR="$(find "$HOME/.gradle/caches/modules-2/files-2.1/androidx.browser/browser" -type f -name "*.aar" | head -n 1)"
+          if [ -n "$AAR" ]; then
+            echo "Inspecting $AAR"
+            unzip -p "$AAR" res/values/values.xml | nl -ba | sed -n '1,100p'
+          else
+            echo "AndroidX Browser AAR was not found in the Gradle cache."
+            exit 1
+          fi
+
       - name: Build debug APK
         working-directory: apps/android
         run: gradle --no-daemon assembleDebug
